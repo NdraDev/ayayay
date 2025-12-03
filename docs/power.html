@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat Terpadu - Integrasi Model AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/python.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/html.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/languages/css.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4F46E5',
+                        secondary: '#818CF8',
+                        dark: '#1E293B',
+                        light: '#F1F5F9'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .chat-bubble {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        
+        .typing-indicator {
+            display: inline-flex;
+            align-items: center;
+        }
+        
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #9CA3AF;
+            border-radius: 50%;
+            margin: 0 3px;
+            animation: typingAnimation 1.4s infinite ease-in-out;
+        }
+        
+        .typing-dot:nth-child(1) { animation-delay: 0s; }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        
+        @keyframes typingAnimation {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-8px); }
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .slide-in {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        .code-block {
+            position: relative;
+        }
+        
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        
+        .code-block:hover .copy-btn {
+            opacity: 1;
+        }
+        
+        .history-item {
+            transition: all 0.2s;
+        }
+        
+        .history-item:hover {
+            background-color: rgba(129, 140, 248, 0.1);
+        }
+        
+        .sidebar {
+            transition: all 0.3s ease;
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                transform: translateX(-100%);
+                position: absolute;
+                height: calc(100vh - 4rem);
+                z-index: 20;
+            }
+            
+            .sidebar.active {
+                transform: translateX(0);
+            }
+            
+            .overlay {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background-color: rgba(0,0,0,0.5);
+                z-index: 10;
+            }
+            
+            .sidebar.active + .overlay {
+                display: block;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <div class="flex h-screen">
+        <!-- Sidebar -->
+        <div class="sidebar bg-white w-64 flex flex-col border-r border-gray-200">
+            <div class="p-4 border-b border-gray-200">
+                <h1 class="text-xl font-bold text-primary flex items-center">
+                    <i class="fas fa-robot mr-2"></i>
+                    AI Chat Terpadu
+                </h1>
+            </div>
+            
+            <!-- Model Selection -->
+            <div class="p-4 border-b border-gray-200">
+                <h2 class="text-sm font-semibold text-gray-500 uppercase mb-2">Model AI</h2>
+                <div class="space-y-2">
+                    <button class="model-btn w-full text-left px-3 py-2 rounded-lg bg-primary text-white flex items-center justify-between" data-model="chatgpt4">
+                        <span>
+                            <i class="fas fa-brain mr-2"></i>
+                            ChatGPT-4
+                        </span>
+                        <span class="bg-white text-primary text-xs px-2 py-1 rounded">Premium</span>
+                    </button>
+                    <button class="model-btn w-full text-left px-3 py-2 rounded-lg hover:bg-gray-100 flex items-center" data-model="chatgpt3">
+                        <i class="fas fa-microchip mr-2"></i>
+                        ChatGPT-3.5
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Parameters -->
+            <div class="p-4 border-b border-gray-200">
+                <h2 class="text-sm font-semibold text-gray-500 uppercase mb-2">Parameter</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Kreativitas</label>
+                        <input type="range" min="0" max="100" value="70" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Panjang Respon</label>
+                        <input type="range" min="50" max="500" value="150" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Conversation History -->
+            <div class="flex-1 p-4 overflow-y-auto">
+                <h2 class="text-sm font-semibold text-gray-500 uppercase mb-2">Histori Percakapan</h2>
+                <div id="history-list" class="space-y-1">
+                    <!-- History items will be added here dynamically -->
+                </div>
+            </div>
+            
+            <div class="p-4 border-t border-gray-200">
+                <button id="clear-history" class="w-full py-2 text-center text-sm text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-trash mr-2"></i>Bersihkan Histori
+                </button>
+            </div>
+        </div>
+        
+        <div class="overlay" id="sidebar-overlay"></div>
+        
+        <!-- Main Content -->
+        <div class="flex-1 flex flex-col">
+            <!-- Header -->
+            <header class="bg-white border-b border-gray-200 p-4 flex items-center justify-between">
+                <div class="flex items-center">
+                    <button id="menu-toggle" class="md:hidden mr-4 text-gray-600">
+                        <i class="fas fa-bars text-xl"></i>
+                    </button>
+                    <h2 class="text-lg font-semibold">ChatGPT-4</h2>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <div class="flex items-center">
+                        <span class="text-sm text-gray-600 mr-2">Pencarian Web:</span>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" class="sr-only peer" id="web-search-toggle">
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                        </label>
+                    </div>
+                    
+                    <button class="bg-gray-100 hover:bg-gray-200 p-2 rounded-full">
+                        <i class="fas fa-cog text-gray-600"></i>
+                    </button>
+                </div>
+            </header>
+            
+            <!-- Chat Container -->
+            <div id="chat-container" class="flex-1 overflow-y-auto p-4 bg-gray-50">
+                <div class="max-w-3xl mx-auto space-y-6">
+                    <!-- Welcome message -->
+                    <div class="chat-bubble">
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                                <i class="fas fa-robot text-white"></i>
+                            </div>
+                            <div class="bg-white rounded-2xl p-4 shadow-sm flex-1">
+                                <div class="font-medium text-gray-800 mb-1">Asisten AI</div>
+                                <div class="text-gray-700">
+                                    <p>Halo! Saya asisten AI yang siap membantu Anda. Silakan ajukan pertanyaan atau permintaan apa pun.</p>
+                                    <p class="mt-2">Beberapa hal yang bisa saya bantu:</p>
+                                    <ul class="list-disc pl-5 mt-1 space-y-1">
+                                        <li>Menjawab pertanyaan pengetahuan umum</li>
+                                        <li>Membantu menulis dan men-debug kode</li>
+                                        <li>Membuat konten kreatif</li>
+                                        <li>Memberikan penjelasan konsep teknis</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Example messages -->
+                    <div class="chat-bubble">
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 rounded-full bg-gray-200 flex items-center justify-center">
+                                <i class="fas fa-user text-gray-600"></i>
+                            </div>
+                            <div class="bg-gray-100 rounded-2xl p-4 flex-1">
+                                <div class="font-medium text-gray-800 mb-1">Anda</div>
+                                <div class="text-gray-700">Tuliskan kode JavaScript untuk validasi email</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="chat-bubble">
+                        <div class="flex items-start space-x-3">
+                            <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                                <i class="fas fa-robot text-white"></i>
+                            </div>
+                            <div class="bg-white rounded-2xl p-4 shadow-sm flex-1">
+                                <div class="font-medium text-gray-800 mb-1">Asisten AI</div>
+                                <div class="text-gray-700">
+                                    <p>Berikut adalah contoh fungsi validasi email menggunakan JavaScript:</p>
+                                    
+                                    <div class="code-block mt-3 rounded-lg overflow-hidden">
+                                        <pre class="m-0"><code class="language-javascript">function validateEmail(email) {
+    // Regular expression untuk validasi email
+    const regex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
+    return regex.test(email);
+}
+
+// Contoh penggunaan:
+const email = "contoh@email.com";
+if (validateEmail(email)) {
+    console.log("Email valid");
+} else {
+    console.log("Email tidak valid");
+}</code></pre>
+                                        <button class="copy-btn bg-primary text-white px-3 py-1 rounded text-sm">
+                                            <i class="fas fa-copy mr-1"></i>Salin
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Input Area -->
+            <div class="bg-white border-t border-gray-200 p-4">
+                <div class="max-w-3xl mx-auto">
+                    <form id="chat-form">
+                        <div class="flex items-end space-x-2">
+                            <div class="flex-1 relative">
+                                <textarea id="message-input" rows="1" placeholder="Ketik pesan..." class="w-full border border-gray-300 rounded-xl py-3 px-4 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent resize-none max-h-32" style="min-height: 44px;"></textarea>
+                                <button type="button" class="absolute right-3 bottom-3 text-gray-400 hover:text-primary">
+                                    <i class="fas fa-paperclip"></i>
+                                </button>
+                            </div>
+                            <button type="submit" class="bg-primary hover:bg-secondary h-12 w-12 rounded-xl flex items-center justify-center text-white">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </form>
+                    
+                    <div class="mt-2 text-xs text-gray-500 flex justify-between">
+                        <div>
+                            <button class="mr-3 hover:text-primary">
+                                <i class="fas fa-image mr-1"></i> Gambar
+                            </button>
+                            <button class="hover:text-primary">
+                                <i class="fas fa-code mr-1"></i> Kode
+                            </button>
+                        </div>
+                        <div>
+                            <span>Shift + Enter untuk baris baru</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inisialisasi highlight.js
+        hljs.highlightAll();
+        
+        // DOM Elements
+        const chatContainer = document.getElementById('chat-container');
+        const messageInput = document.getElementById('message-input');
+        const chatForm = document.getElementById('chat-form');
+        const historyList = document.getElementById('history-list');
+        const clearHistoryBtn = document.getElementById('clear-history');
+        const modelButtons = document.querySelectorAll('.model-btn');
+        const menuToggle = document.getElementById('menu-toggle');
+        const sidebar = document.querySelector('.sidebar');
+        const sidebarOverlay = document.getElementById('sidebar-overlay');
+        const webSearchToggle = document.getElementById('web-search-toggle');
+        
+        // Auto-resize textarea
+        messageInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+        
+        // Handle form submission
+        chatForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const message = messageInput.value.trim();
+            
+            if (message) {
+                // Add user message to chat
+                addMessageToChat(message, 'user');
+                
+                // Clear input
+                messageInput.value = '';
+                messageInput.style.height = 'auto';
+                
+                // Simulate AI response after delay
+                simulateAIResponse(message);
+                
+                // Add to history
+                addToHistory(message);
+            }
+        });
+        
+        // Add message to chat container
+        function addMessageToChat(message, sender) {
+            const isUser = sender === 'user';
+            const bubbleClass = isUser ? 'bg-gray-100' : 'bg-white shadow-sm';
+            const senderName = isUser ? 'Anda' : 'Asisten AI';
+            const icon = isUser ? 
+                '<i class="fas fa-user text-gray-600"></i>' : 
+                '<i class="fas fa-robot text-white"></i>';
+            const iconBg = isUser ? 'bg-gray-200' : 'bg-primary';
+            
+            // Check if message contains code blocks
+            const containsCode = message.includes('```');
+            
+            let messageContent = message;
+            
+            // Format code blocks if present
+            if (containsCode) {
+                messageContent = formatCodeBlocks(message);
+            }
+            
+            const messageElement = document.createElement('div');
+            messageElement.className = 'chat-bubble';
+            messageElement.innerHTML = `
+                <div class="flex items-start space-x-3">
+                    <div class="w-8 h-8 rounded-full ${iconBg} flex items-center justify-center">
+                        ${icon}
+                    </div>
+                    <div class="${bubbleClass} rounded-2xl p-4 flex-1">
+                        <div class="font-medium text-gray-800 mb-1">${senderName}</div>
+                        <div class="text-gray-700">${messageContent}</div>
+                    </div>
+                </div>
+            `;
+            
+            chatContainer.appendChild(messageElement);
+            
+            // Highlight any code blocks
+            if (containsCode) {
+                setTimeout(() => {
+                    document.querySelectorAll('pre code').forEach((block) => {
+                        hljs.highlightElement(block);
+                        
+                        // Add copy button to each code block
+                        const copyBtn = document.createElement('button');
+                        copyBtn.className = 'copy-btn bg-primary text-white px-3 py-1 rounded text-sm';
+                        copyBtn.innerHTML = '<i class="fas fa-copy mr-1"></i>Salin';
+                        
+                        copyBtn.addEventListener('click', () => {
+                            const code = block.innerText;
+                            navigator.clipboard.writeText(code).then(() => {
+                                copyBtn.innerHTML = '<i class="fas fa-check mr-1"></i>Tersalin!';
+                                setTimeout(() => {
+                                    copyBtn.innerHTML = '<i class="fas fa-copy mr-1"></i>Salin';
+                                }, 2000);
+                            });
+                        });
+                        
+                        const pre = block.parentElement;
+                        pre.style.position = 'relative';
+                        pre.appendChild(copyBtn);
+                    });
+                }, 10);
+            }
+            
+            // Scroll to bottom
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+        
+        // Format code blocks in message
+        function formatCodeBlocks(message) {
+            // Simple formatting for demonstration
+            // In a real app, you would use a more robust method
+            return message
+                .replace(/```(\w+)?\s*([\s\S]*?)```/g, (match, lang, code) => {
+                    return `<div class="code-block mt-3 rounded-lg overflow-hidden">
+                        <pre class="m-0"><code class="language-${lang || 'javascript'}">${code.trim()}</code></pre>
+                    </div>`;
+                })
+                .replace(/\n/g, '<br>');
+        }
+        
+        // Simulate AI response
+        function simulateAIResponse(userMessage) {
+            // Show typing indicator
+            const typingIndicator = document.createElement('div');
+            typingIndicator.className = 'chat-bubble';
+            typingIndicator.innerHTML = `
+                <div class="flex items-start space-x-3">
+                    <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+                        <i class="fas fa-robot text-white"></i>
+                    </div>
+                    <div class="bg-white rounded-2xl p-4 shadow-sm flex-1">
+                        <div class="font-medium text-gray-800 mb-1">Asisten AI</div>
+                        <div class="text-gray-700 typing-indicator">
+                            <span class="typing-dot"></span>
+                            <span class="typing-dot"></span>
+                            <span class="typing-dot"></span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            chatContainer.appendChild(typingIndicator);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+            
+            // Simulate API call delay
+            setTimeout(() => {
+                // Remove typing indicator
+                typingIndicator.remove();
+                
+                // Generate response based on user input
+                let response = '';
+                
+                if (userMessage.toLowerCase().includes('hitung') || userMessage.includes('+') || userMessage.includes('-') || userMessage.includes('*') || userMessage.includes('/')) {
+                    // Mathematical question
+                    response = "Saya adalah model AI bahasa, bukan kalkulator. Namun saya bisa membantu menjelaskan konsep matematika.";
+                } else if (userMessage.toLowerCase().includes('kode') || userMessage.toLowerCase().includes('program')) {
+                    // Code-related question
+                    response = `Berikut adalah contoh kode yang Anda minta:\n\n\`\`\`javascript
+// Fungsi untuk menyapa pengguna
+function sapa(nama) {
+    return \`Halo, \${nama}! Selamat datang di aplikasi kami.\`;
+}
+
+// Contoh penggunaan
+const namaPengguna = "Budi";
+console.log(sapa(namaPengguna));
+\`\`\`\nSemoga membantu! Jika Anda memerlukan penjelasan lebih lanjut, silakan bertanya.`;
+                } else if (userMessage.toLowerCase().includes('gambar') || userMessage.toLowerCase().includes('foto')) {
+                    // Image generation request
+                    response = "Saya dapat membantu membuat gambar berdasarkan deskripsi Anda. Berikut preview hasil yang mungkin:";
+                    response += `<div class="mt-4 grid grid-cols-2 gap-4">
+                        <div class="bg-gray-200 border-2 border-dashed rounded-xl w-full h-32"></div>
+                        <div class="bg-gray-200 border-2 border-dashed rounded-xl w-full h-32"></div>
+                    </div>
+                    <p class="mt-4">Anda dapat menyesuaikan ukuran dan style gambar melalui menu parameter.</p>`;
+                } else {
+                    // General response
+                    response = "Terima kasih atas pertanyaan Anda! Saya adalah model AI yang dirancang untuk membantu Anda dengan berbagai kebutuhan. ";
+                    response += "Dari pertanyaan Anda, saya dapat memberikan informasi lebih lanjut jika Anda mau. ";
+                    response += "Apakah ada topik khusus yang ingin Anda pelajari lebih dalam?";
+                }
+                
+                // Add AI response
+                addMessageToChat(response, 'ai');
+            }, 2000);
+        }
+        
+        // Add to history
+        function addToHistory(message) {
+            const historyItem = document.createElement('button');
+            historyItem.className = 'history-item w-full text-left p-3 rounded-lg hover:bg-gray-50 text-sm text-gray-700 truncate';
+            historyItem.innerHTML = `
+                <i class="far fa-comment mr-2 text-gray-400"></i>
+                ${message.substring(0, 60)}${message.length > 60 ? '...' : ''}
+            `;
+            
+            historyItem.addEventListener('click', () => {
+                // When clicked, add to chat again
+                addMessageToChat(message, 'user');
+                simulateAIResponse(message);
+            });
+            
+            historyList.insertBefore(historyItem, historyList.firstChild);
+        }
+        
+        // Clear history
+        clearHistoryBtn.addEventListener('click', () => {
+            historyList.innerHTML = '';
+        });
+        
+        // Model selection
+        modelButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                // Remove active class from all buttons
+                modelButtons.forEach(btn => {
+                    btn.classList.remove('bg-primary', 'text-white');
+                    btn.classList.add('hover:bg-gray-100');
+                });
+                
+                // Add active class to clicked button
+                button.classList.add('bg-primary', 'text-white');
+                button.classList.remove('hover:bg-gray-100');
+                
+                // Update header
+                const modelName = button.getAttribute('data-model') === 'chatgpt4' ? 'ChatGPT-4' : 'ChatGPT-3.5';
+                document.querySelector('header h2').textContent = modelName;
+            });
+        });
+        
+        // Toggle sidebar on mobile
+        menuToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('active');
+        });
+        
+        sidebarOverlay.addEventListener('click', () => {
+            sidebar.classList.remove('active');
+        });
+        
+        // Initialize with ChatGPT-4 selected
+        document.querySelector('.model-btn[data-model="chatgpt4"]').click();
+        
+        // Add some sample history items
+        addToHistory('Bagaimana cara membuat website dengan HTML dan CSS?');
+        addToHistory('Tuliskan puisi tentang teknologi');
+        addToHistory('Jelaskan konsep machine learning sederhana');
+        addToHistory('Bantu saya men-debug kode Python berikut');
+        
+        // Handle copy buttons
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('copy-btn') {
+                const codeBlock = e.target.previousElementSibling;
+                const code = codeBlock.textContent;
+                
+                navigator.clipboard.writeText(code).then(() => {
+                    const originalHTML = e.target.innerHTML;
+                    e.target.innerHTML = '<i class="fas fa-check mr-1"></i>Tersalin!';
+                    
+                    setTimeout(() => {
+                        e.target.innerHTML = originalHTML;
+                    }, 2000);
+                });
+            }
+        });
+    </script>
+</body>
+</html>

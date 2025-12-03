@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Deep Image AI Generator</title>
+  <style>
+    :root {
+      --primary: #4361ee;
+      --secondary: #3f37c9;
+      --dark: #1d3557;
+      --light: #f8f9fa;
+      --danger: #e63946;
+      --success: #2a9d8f;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    
+    body {
+      background: linear-gradient(135deg, #1d2b64, #f8cdda);
+      min-height: 100vh;
+      padding: 20px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .container {
+      background-color: rgba(255, 255, 255, 0.9);
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      width: 100%;
+      max-width: 800px;
+      overflow: hidden;
+    }
+    
+    header {
+      background: var(--primary);
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+    
+    h1 {
+      font-size: 2.2rem;
+      margin-bottom: 10px;
+    }
+    
+    .tagline {
+      font-size: 1.1rem;
+      opacity: 0.9;
+    }
+    
+    main {
+      padding: 30px;
+    }
+    
+    .form-group {
+      margin-bottom: 20px;
+    }
+    
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: var(--dark);
+    }
+    
+    input, select {
+      width: 100%;
+      padding: 12px 15px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      font-size: 1rem;
+      transition: border-color 0.3s;
+    }
+    
+    input:focus, select:focus {
+      border-color: var(--primary);
+      outline: none;
+    }
+    
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 15px;
+    }
+    
+    button {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 14px 20px;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      transition: background 0.3s;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    
+    button:hover {
+      background: var(--secondary);
+    }
+    
+    .result-container {
+      margin-top: 30px;
+      text-align: center;
+    }
+    
+    .result-title {
+      font-size: 1.4rem;
+      margin-bottom: 15px;
+      color: var(--dark);
+    }
+    
+    #loading {
+      display: none;
+      text-align: center;
+      margin: 20px 0;
+    }
+    
+    .spinner {
+      border: 5px solid #f3f3f3;
+      border-top: 5px solid var(--primary);
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto;
+    }
+    
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    
+    #result-image {
+      max-width: 100%;
+      border-radius: 10px;
+      box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+      display: none;
+      margin: 0 auto;
+    }
+    
+    #error-message {
+      color: var(--danger);
+      margin: 15px 0;
+      font-weight: 500;
+      display: none;
+    }
+    
+    footer {
+      text-align: center;
+      padding: 20px;
+      background: #f1f1f1;
+      color: #555;
+      font-size: 0.9rem;
+    }
+    
+    @media (max-width: 600px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      
+      h1 {
+        font-size: 1.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Deep Image AI Generator</h1>
+      <p class="tagline">Ubah imajinasi menjadi karya seni dengan AI</p>
+    </header>
+    
+    <main>
+      <div class="form-group">
+        <label for="prompt">Deskripsi Gambar (Prompt)</label>
+        <input 
+          type="text" 
+          id="prompt" 
+          placeholder="Contoh: astronaut riding a horse on mars, 4k, detailed" 
+          required>
+      </div>
+      
+      <div class="grid">
+        <div class="form-group">
+          <label for="style">Gaya Seni</label>
+          <select id="style">
+            <option value="default">Realism</option>
+            <option value="ghibli">Ghibli Art</option>
+            <option value="cyberpunk">Cyberpunk</option>
+            <option value="anime">Anime</option>
+            <option value="portrait">Portrait</option>
+            <option value="chibi">Chibi</option>
+            <option value="pixel art">Pixel Art</option>
+            <option value="oil painting">Oil Painting</option>
+            <option value="3d">3D</option>
+          </select>
+        </div>
+        
+        <div class="form-group">
+          <label for="size">Ukuran Gambar</label>
+          <select id="size">
+            <option value="1:1">Square (1:1)</option>
+            <option value="3:2">Landscape (3:2)</option>
+            <option value="2:3">Portrait (2:3)</option>
+          </select>
+        </div>
+      </div>
+      
+      <button id="generate-btn">Generate Gambar</button>
+      
+      <div id="loading">
+        <div class="spinner"></div>
+        <p>Membuat gambar... (Butuh waktu 30-60 detik)</p>
+      </div>
+      
+      <div id="error-message"></div>
+      
+      <div class="result-container">
+        <h2 class="result-title">Hasil Gambar</h2>
+        <img id="result-image" alt="AI Generated Image">
+      </div>
+    </main>
+    
+    <footer>
+      <p>Powered by Deep Image AI | &copy; 2023 AI Generator</p>
+    </footer>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const generateBtn = document.getElementById('generate-btn');
+      const promptInput = document.getElementById('prompt');
+      const styleSelect = document.getElementById('style');
+      const sizeSelect = document.getElementById('size');
+      const loadingElement = document.getElementById('loading');
+      const resultImage = document.getElementById('result-image');
+      const errorMessage = document.getElementById('error-message');
+      
+      generateBtn.addEventListener('click', async () => {
+        const prompt = promptInput.value.trim();
+        const style = styleSelect.value;
+        const size = sizeSelect.value;
+        
+        // Validasi input
+        if (!prompt) {
+          showError('Deskripsi gambar tidak boleh kosong!');
+          return;
+        }
+        
+        // Reset state
+        hideError();
+        resultImage.style.display = 'none';
+        loadingElement.style.display = 'block';
+        
+        try {
+          // Membuat URL API
+          const apiUrl = new URL('http://159.223.66.251:1026/ai/deepimg');
+          apiUrl.searchParams.append('prompt', prompt);
+          apiUrl.searchParams.append('style', style);
+          apiUrl.searchParams.append('size', size);
+          
+          // Mengirim request ke API
+          const response = await fetch(apiUrl);
+          const data = await response.json();
+          
+          if (data.status && data.image) {
+            resultImage.src = data.image;
+            resultImage.style.display = 'block';
+          } else {
+            showError(data.error || 'Gagal membuat gambar. Silakan coba lagi.');
+          }
+        } catch (err) {
+          showError('Terjadi kesalahan: ' + err.message);
+        } finally {
+          loadingElement.style.display = 'none';
+        }
+      });
+      
+      function showError(message) {
+        errorMessage.textContent = message;
+        errorMessage.style.display = 'block';
+      }
+      
+      function hideError() {
+        errorMessage.style.display = 'none';
+      }
+      
+      // Contoh prompt untuk demo
+      const examplePrompts = [
+        "astronaut riding a horse on mars, 4k, detailed",
+        "majestic dragon flying over mountains at sunset",
+        "cyberpunk cityscape with neon lights and rain",
+        "anime warrior princess with magical sword"
+      ];
+      
+      promptInput.placeholder = "Contoh: " + examplePrompts[
+        Math.floor(Math.random() * examplePrompts.length)
+      ];
+    });
+  </script>
+</body>
+</html>
